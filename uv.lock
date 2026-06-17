@@ -1886,12 +1886,14 @@ name = "remote-server-mcp"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
+    { name = "aiosqlite" },
     { name = "fastmcp" },
     { name = "prefect" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "aiosqlite", specifier = ">=0.22.1" },
     { name = "fastmcp", specifier = ">=3.4.2" },
     { name = "prefect", specifier = ">=3.7.4" },
 ]

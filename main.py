@@ -1,13 +1,15 @@
 from fastmcp import FastMCP
 import os
-import sqlite3
+import aiosqlite
+import tempfile
+import asyncio
 
 DB_PATH = os.path.join(os.path.dirname(__file__), "expenses.db")
 
 mcp = FastMCP("ExpenseTraacker")
 
-def init_db():
-    with sqlite3.connect(DB_PATH) as c:
+async def init_db():
+    with aiosqlite.connect(DB_PATH) as c:
         c.execute("""
         CREATE TABLE IF NOT EXISTS expenses(
                   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -22,7 +24,7 @@ init_db()
 
 @mcp.tool()
 def add_expenses(date, amount, category, subcategory="", note=""):
-    with sqlite3.connect(DB_PATH) as c:
+    with aiosqlite.connect(DB_PATH) as c:
         cur = c.execute(
             "INSERT INTO expenses(date,amount,category,subcategory,note) VALUES (?,?,?,?,?)",
             (date, amount, category, subcategory, note)
@@ -30,19 +32,19 @@ def add_expenses(date, amount, category, subcategory="", note=""):
         return {"status": "ok", "id": cur.lastrowid}
 
 @mcp.tool()
-def list_expenses(start_date, end_date):
-    with sqlite3.connect(DB_PATH) as c:
-        cur = c.execute("""
+async def list_expenses(start_date, end_date):
+    with aiosqlite.connect(DB_PATH) as c:
+        cur = await c.execute("""
             SELECT id, date, amount, category, subcategory, note
             FROM expenses
             WHERE date BETWEEN ? AND ?
             ORDER BY date ASC
 """, (start_date, end_date))
         cols = [d[0] for d in cur.description]
-        return [dict(zip(cols, r)) for r in cur.fetchall()]
+        return [dict(zip(cols, r)) for r in await cur.fetchall()]
 
 @mcp.tool()
-def update_expense(id: int, date: str = "", amount: float = 0, category: str = "", subcategory: str = "", note: str = ""):
+async def update_expense(id: int, date: str = "", amount: float = 0, category: str = "", subcategory: str = "", note: str = ""):
     """Update an existing expense by ID. Only non-empty fields are updated."""
     fields = []
     values = []
@@ -64,28 +66,28 @@ def update_expense(id: int, date: str = "", amount: float = 0, category: str = "
     if not fields:
         return {"status": "error", "message": "No fields to update"}
     values.append(id)
-    with sqlite3.connect(DB_PATH) as c:
+    with aiosqlite.connect(DB_PATH) as c:
         c.execute(f"UPDATE expenses SET {', '.join(fields)} WHERE id = ?", values)
     return {"status": "ok", "updated_id": id}
 
 @mcp.tool()
-def delete_expense(id: int):
+async def delete_expense(id: int):
     """Delete an expense by ID."""
-    with sqlite3.connect(DB_PATH) as c:
+    with aiosqlite.connect(DB_PATH) as c:
         c.execute("DELETE FROM expenses WHERE id = ?", (id,))
     return {"status": "ok", "deleted_id": id}
 
 @mcp.tool()
-def list_all_expenses():
+async def list_all_expenses():
     """List all expenses regardless of date."""
-    with sqlite3.connect(DB_PATH) as c:
-        cur = c.execute("""
+    with aiosqlite.connect(DB_PATH) as c:
+        cur = await c.execute("""
             SELECT id, date, amount, category, subcategory, note
             FROM expenses
             ORDER BY date ASC
 """)
         cols = [d[0] for d in cur.description]
-        return [dict(zip(cols, r)) for r in cur.fetchall()]
+        return [dict(zip(cols, r)) for r in await cur.fetchall()]
 
 
 
